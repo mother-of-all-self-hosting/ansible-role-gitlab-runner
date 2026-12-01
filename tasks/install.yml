@@ -17,26 +17,6 @@
     # GitLab Runner writes `.runner_system_id` in here on its first start.
     - { path: "{{ gitlab_runner_config_path }}", mode: "0700" }
 
-- name: Ensure GitLab Runner container image is pulled via community.docker.docker_image_pull
-  when: devture_systemd_docker_base_container_image_pull_method == 'ansible-module'
-  community.docker.docker_image_pull:
-    name: "{{ gitlab_runner_container_image }}"
-    pull: always
-  register: gitlab_runner_container_image_pull_result_ansible_module
-  retries: "{{ devture_playbook_help_container_retries_count }}"
-  delay: "{{ devture_playbook_help_container_retries_delay }}"
-  until: gitlab_runner_container_image_pull_result_ansible_module is not failed
-
-- name: Ensure GitLab Runner container image is pulled via ansible.builtin.command
-  when: devture_systemd_docker_base_container_image_pull_method == 'command'
-  ansible.builtin.command:
-    cmd: "{{ devture_systemd_docker_base_host_command_docker }} pull {{ gitlab_runner_container_image }}"
-  register: gitlab_runner_container_image_pull_result_command
-  retries: "{{ devture_playbook_help_container_retries_count }}"
-  delay: "{{ devture_playbook_help_container_retries_delay }}"
-  until: gitlab_runner_container_image_pull_result_command is not failed
-  changed_when: "'Downloaded newer image' in gitlab_runner_container_image_pull_result_command.stdout"
-
 - name: Ensure GitLab Runner support files installed
   ansible.builtin.template:
     src: "{{ role_path }}/templates/{{ item }}.j2"
@@ -58,6 +38,26 @@
     mode: "0600"
     owner: "{{ gitlab_runner_uid }}"
     group: "{{ gitlab_runner_gid }}"
+
+- name: Ensure GitLab Runner container image is pulled via community.docker.docker_image_pull
+  when: devture_systemd_docker_base_container_image_pull_method == 'ansible-module'
+  community.docker.docker_image_pull:
+    name: "{{ gitlab_runner_container_image }}"
+    pull: always
+  register: gitlab_runner_container_image_pull_result_ansible_module
+  retries: "{{ devture_playbook_help_container_retries_count }}"
+  delay: "{{ devture_playbook_help_container_retries_delay }}"
+  until: gitlab_runner_container_image_pull_result_ansible_module is not failed
+
+- name: Ensure GitLab Runner container image is pulled via ansible.builtin.command
+  when: devture_systemd_docker_base_container_image_pull_method == 'command'
+  ansible.builtin.command:
+    cmd: "{{ devture_systemd_docker_base_host_command_docker }} pull {{ gitlab_runner_container_image }}"
+  register: gitlab_runner_container_image_pull_result_command
+  retries: "{{ devture_playbook_help_container_retries_count }}"
+  delay: "{{ devture_playbook_help_container_retries_delay }}"
+  until: gitlab_runner_container_image_pull_result_command is not failed
+  changed_when: "'Downloaded newer image' in gitlab_runner_container_image_pull_result_command.stdout"
 
 - name: Determine the group that owns the Docker socket
   when: gitlab_runner_container_docker_socket_gid | string | length == 0
