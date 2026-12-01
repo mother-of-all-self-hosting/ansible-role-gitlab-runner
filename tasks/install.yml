@@ -1,5 +1,5 @@
-# SPDX-FileCopyrightText: 2023 - 2025 Slavi Pantaleev
-# SPDX-FileCopyrightText: 2025 Suguru Hirahara
+# SPDX-FileCopyrightText: 2023-2025 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2025, 2026 Suguru Hirahara
 # SPDX-FileCopyrightText: 2026 spatterlight
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -114,6 +114,9 @@
     mode: "0644"
   register: gitlab_runner_systemd_service_result
 
+- name: Determine whether GitLab Runner container is stale
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/util/determine_container_staleness.yml"
+
 # Restarting waits for the running jobs to finish (see `gitlab_runner_container_stop_grace_time_seconds`),
 # so it's avoided when only `config.toml` changed, which GitLab Runner reloads on its own.
 - name: Determine whether GitLab Runner needs a restart
@@ -126,4 +129,5 @@
         or gitlab_runner_network_creation_result_ansible_module.changed | default(false)
         or gitlab_runner_network_creation_result_command.changed | default(false)
         or gitlab_runner_systemd_service_result.changed | default(false)
+        or gitlab_runner_container_stale | bool
       }}

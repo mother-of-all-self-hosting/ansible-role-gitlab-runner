@@ -258,7 +258,9 @@ gitlab_runner_environment_variables_additional_variables: ""
 # systemd service manager role (when conditional restart is enabled).
 #
 # This value is automatically computed during installation based on whether
-# the support files, the systemd service file, or the container image changed. Changes to `config.toml` alone
+# the support files, the systemd service file, or the container image changed.
+# or whether the running container was created from an older configuration or image.
+# Changes to `config.toml` alone
 # do not need a restart, as GitLab Runner reloads it on its own.
 # The default of `false` means "no restart needed" — appropriate when the role's
 # installation tasks haven't run (e.g., due to --tags skipping them).
