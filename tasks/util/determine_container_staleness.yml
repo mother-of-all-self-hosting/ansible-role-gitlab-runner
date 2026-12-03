@@ -59,7 +59,6 @@
       loop:
         - "{{ gitlab_runner_base_path }}/env"
         - "{{ gitlab_runner_base_path }}/labels"
-        - "{{ gitlab_runner_config_path }}/config.toml"
         - "{{ devture_systemd_docker_base_systemd_path }}/{{ gitlab_runner_identifier }}.service"
 
 - name: Determine whether GitLab Runner container is stale
