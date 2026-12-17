@@ -59,10 +59,10 @@
   ansible.builtin.assert:
     that:
       - gitlab_runner_metrics.content is search('gitlab_runner_version_info\{[^}]*version="' ~ gitlab_runner_defaults.gitlab_runner_version ~ '"')
-      - gitlab_runner_metrics.content is search('(?m)^gitlab_runner_concurrent ' ~ gitlab_runner_defaults.gitlab_runner_config_concurrent ~ '$')
+      - gitlab_runner_metrics.content is search('(?m)^gitlab_runner_concurrent(?:\{[^}]*\})? ' ~ gitlab_runner_defaults.gitlab_runner_config_concurrent ~ '$')
     fail_msg: >-
       GitLab Runner reports {{ gitlab_runner_metrics.content | regex_findall('gitlab_runner_version_info\{[^}]*\}') }}
-      and {{ gitlab_runner_metrics.content | regex_findall('(?m)^gitlab_runner_concurrent .*$') }},
+      and {{ gitlab_runner_metrics.content | regex_findall('(?m)^gitlab_runner_concurrent(?:\{[^}]*\})? .*$') }},
       expected version {{ gitlab_runner_defaults.gitlab_runner_version }} and concurrent {{ gitlab_runner_defaults.gitlab_runner_config_concurrent }}
     success_msg: "GitLab Runner {{ gitlab_runner_defaults.gitlab_runner_version }} runs on the role's configuration"
 
@@ -189,7 +189,7 @@
         url: "http://{{ gitlab_runner_container_metrics_host_bind_port }}/metrics"
         return_content: true
       register: gitlab_runner_reload_metrics
-      until: gitlab_runner_reload_metrics.content is search('(?m)^gitlab_runner_concurrent 17$')
+      until: gitlab_runner_reload_metrics.content is search('(?m)^gitlab_runner_concurrent(?:\{[^}]*\})? 17$')
       retries: 12
       delay: 5
       failed_when: false
@@ -202,11 +202,11 @@
     - name: Assert that GitLab Runner reloaded its configuration without restarting
       ansible.builtin.assert:
         that:
-          - gitlab_runner_reload_metrics.content | default('') is search('(?m)^gitlab_runner_concurrent 17$')
+          - gitlab_runner_reload_metrics.content | default('') is search('(?m)^gitlab_runner_concurrent(?:\{[^}]*\})? 17$')
           - gitlab_runner_reload_after.status.NRestarts == gitlab_runner_reload_before.status.NRestarts
           - gitlab_runner_reload_after.status.ExecMainPID == gitlab_runner_reload_before.status.ExecMainPID
         fail_msg: >-
-          GitLab Runner reports {{ gitlab_runner_reload_metrics.content | default('') | regex_findall('(?m)^gitlab_runner_concurrent .*$') }}
+          GitLab Runner reports {{ gitlab_runner_reload_metrics.content | default('') | regex_findall('(?m)^gitlab_runner_concurrent(?:\{[^}]*\})? .*$') }}
           after `concurrent` was changed to 17 (restarts: {{ gitlab_runner_reload_before.status.NRestarts }} before,
           {{ gitlab_runner_reload_after.status.NRestarts }} after)
         success_msg: "GitLab Runner reloaded its configuration without restarting"
