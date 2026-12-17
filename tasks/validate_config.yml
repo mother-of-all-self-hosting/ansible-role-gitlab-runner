@@ -14,6 +14,13 @@
     - gitlab_runner_gid
     - gitlab_runner_container_docker_socket_path_host
 
+- name: Fail if GitLab Runner architecture is not supported
+  ansible.builtin.fail:
+    msg: >-
+      Your configuration specifies a CPU architecture (`{{ gitlab_runner_architecture }}`) which is not currently supported.
+      This GitLab Runner role also does not support self-building yet, so it's not possible to make use of it.
+  when: "gitlab_runner_architecture not in ['amd64', 'arm64', 'ppc64le', 'riscv64', 's390x']"
+
 - name: Fail if no GitLab runners are defined
   ansible.builtin.fail:
     msg: >-
