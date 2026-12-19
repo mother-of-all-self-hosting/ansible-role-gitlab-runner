@@ -51,6 +51,10 @@ Installs GitLab Runner with two runners: one with the role's defaults, and one w
 
 There is no GitLab instance in this scenario, so the runners cannot pick up any jobs.
 
+### `default-stale-container`
+
+Tests that GitLab Runner is still considered to need a restart when its configuration changed, but the service was not restarted afterwards (e.g. because a previous run failed midway).
+
 ### What is verified
 
 The systemd service is `Restart=always`, so it reports `active` even while the container crash-loops. The verification therefore:

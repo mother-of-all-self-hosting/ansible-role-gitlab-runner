@@ -191,7 +191,7 @@ If you use the MASH playbook, the shortcut commands with the [`just` program](ht
 
 The container is stopped with SIGQUIT, on which GitLab Runner stops picking up new jobs and waits for the running ones to finish. After `gitlab_runner_container_stop_grace_time_seconds` (default: 10 minutes), the jobs still running are killed and fail.
 
-The role restarts the container only when the container image (e.g. a new GitLab Runner version) or the systemd service changes, not when only `config.toml` changes.
+The role restarts the container when the container image (e.g. a new GitLab Runner version), the environment variables, the labels or the systemd service change, or when a previous run changed them without restarting it, but not when only `config.toml` changes.
 
 GitLab recommends keeping the major and minor version of GitLab Runner in sync with that of GitLab. Other combinations may work, but some features may not. See [this page](https://docs.gitlab.com/runner/#gitlab-runner-versions) for details. To pin another version, set `gitlab_runner_version` (e.g. `gitlab_runner_version: 19.3.3`).
 
