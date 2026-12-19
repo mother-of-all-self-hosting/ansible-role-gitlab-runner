@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2026 Suguru Hirahara
+# SPDX-FileCopyrightText: 2026 spatterlight
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+- name: Run the default scenario's GitLab Runner verification before making changes
+  ansible.builtin.import_playbook: ../default/verify.yml
+
+# A container's configuration (environment variables, labels, etc.) is frozen at creation time.
+#
+# This scenario emulates a run which changed GitLab Runner's configuration,
+# but did not get to restart the service (e.g. because it failed midway).
+#
+# It then verifies that:
+# - subsequent runs still consider a restart necessary, even though the configuration files no longer change
+# - running in check mode works and does not restart anything
+# - once the service manager restarts the service, the container is no longer considered stale
+- name: Verify GitLab Runner recovers from a stale container
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Retrieve the original GitLab Runner container ID
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} gitlab-runner
+      register: gitlab_runner_original_container_id
+      changed_when: false
+
+    # This changes the `env` file rather than `config.toml`, which GitLab Runner reloads without a restart.
+    - name: Change the GitLab Runner configuration
+      ansible.builtin.set_fact:
+        gitlab_runner_environment_variables_additional_variables: |
+          MOLECULE_ENVIRONMENT_VARIABLE=1
+          TZ=Europe/Sofia
+
+    - name: Apply the changed configuration without restarting GitLab Runner
+      ansible.builtin.include_role:
+        name: "{{ role_name }}"
+        public: true
+      loop:
+        - com.devture.ansible.role.playbook_help
+        - com.devture.ansible.role.systemd_docker_base
+      loop_control:
+        loop_var: role_name
+
+    - name: Install GitLab Runner with the changed configuration
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a GitLab Runner restart is considered necessary
+      ansible.builtin.assert:
+        that: gitlab_runner_restart_necessary | bool
+        fail_msg: "A GitLab Runner restart is not considered necessary, even though its configuration changed"
+
+    - name: Install GitLab Runner again, without any configuration changes
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a GitLab Runner restart is still considered necessary
+      ansible.builtin.assert:
+        that:
+          - gitlab_runner_restart_necessary | bool
+          - gitlab_runner_container_stale | bool
+        fail_msg: >-
+          A GitLab Runner restart is no longer considered necessary,
+          even though the running container was created from an older configuration
+
+    - name: Install GitLab Runner again, in check mode
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+        apply:
+          check_mode: true
+
+    - name: Assert that a GitLab Runner restart is still considered necessary in check mode
+      ansible.builtin.assert:
+        that:
+          - gitlab_runner_restart_necessary | bool
+          - gitlab_runner_container_stale | bool
+        fail_msg: "A GitLab Runner restart is not considered necessary in check mode, even though the running container is stale"
+
+    - name: Assert that the original GitLab Runner container is still running
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} gitlab-runner
+      register: gitlab_runner_container_id
+      changed_when: false
+      failed_when: gitlab_runner_container_id.stdout != gitlab_runner_original_container_id.stdout
+
+    # Emulates the service manager, which restarts services that are considered to need a restart.
+    - name: Restart GitLab Runner, because a restart is considered necessary
+      ansible.builtin.systemd_service:
+        name: gitlab-runner.service
+        state: restarted
+        daemon_reload: true
+      when: gitlab_runner_restart_necessary | bool
+
+    - name: Retrieve the new GitLab Runner container ID
+      ansible.builtin.command:
+        cmd: docker inspect --type=container --format={{ '{{' }}.Id{{ '}}' }} gitlab-runner
+      register: gitlab_runner_new_container_id
+      changed_when: false
+
+    - name: Assert that GitLab Runner was restarted
+      ansible.builtin.assert:
+        that: gitlab_runner_new_container_id.stdout != gitlab_runner_original_container_id.stdout
+        fail_msg: "The GitLab Runner container was not recreated"
+
+    - name: Install GitLab Runner again, after the restart
+      ansible.builtin.include_role:
+        name: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"
+        tasks_from: install
+        public: true
+
+    - name: Assert that a GitLab Runner restart is no longer considered necessary
+      ansible.builtin.assert:
+        that:
+          - not gitlab_runner_container_stale | bool
+          - not gitlab_runner_restart_necessary | bool
+        fail_msg: "A GitLab Runner restart is considered necessary, even though the running container is up to date"
+
+- name: Run the default scenario's GitLab Runner verification after the restart
+  ansible.builtin.import_playbook: ../default/verify.yml
